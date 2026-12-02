@@ -20,6 +20,7 @@ import {
   toRecipeInput,
 } from "../editor/draft";
 import { inputStyle, TagField } from "../editor/fields";
+import { RecipeAssistant } from "../editor/RecipeAssistant";
 import { CoverField, IngredientFields, StepFields } from "../editor/RecipeFields";
 import { editorMessages } from "../i18n/editor";
 import { api, type Media } from "../lib/api";
@@ -50,7 +51,7 @@ type ErrorKey =
 type FormError = { key: ErrorKey; detail?: string };
 
 function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
-  const { lang } = useApp();
+  const { lang, libraryRevision, refreshLibrary } = useApp();
   const m = editorMessages[lang];
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(() => toDraft());
@@ -83,6 +84,7 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
     };
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Importing recipes can introduce new tag suggestions.
   useEffect(() => {
     let active = true;
     api
@@ -91,6 +93,13 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
         if (active) setSuggestions(tags);
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [libraryRevision]);
+
+  useEffect(() => {
+    let active = true;
     if (id) {
       setStatus("loading");
       api
@@ -200,13 +209,19 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
     setSaving(true);
     setError(null);
     let failure: FormError = { key: "saveError" };
+    const previousUploads = new Set(uploadCache.current.keys());
     async function resolveFile(attachment: Attachment): Promise<Media> {
       if (!attachment.file) {
         const { id, name, kind, url } = attachment;
         return { id, name, kind, url };
       }
       const cached = uploadCache.current.get(attachment.file);
-      if (cached) return cached.media;
+      if (cached) {
+        // A server restart can remove uploads left by a failed save.
+        const needsCheck = previousUploads.delete(attachment.file) && !cached.attached;
+        if (!needsCheck || (await api.uploadExists(cached.media.id))) return cached.media;
+        uploadCache.current.delete(attachment.file);
+      }
       failure = { key: "uploadError", detail: attachment.file.name };
       const stored = await api.upload(attachment.file);
       uploadCache.current.set(attachment.file, { media: stored, attached: false });
@@ -216,6 +231,7 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
     try {
       const input = await toRecipeInput(draft, resolveFile);
       const saved = await api.saveRecipe(input, persistedId.current);
+      refreshLibrary();
       persistedId.current = saved.id;
       const attached = new Set(saved.steps.flatMap((step) => step.media.map((media) => media.id)));
       if (saved.cover) attached.add(saved.cover.id);
@@ -254,26 +270,27 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
 
   return (
     <div className="w-full pt-3 text-ink">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <h1 className={pageTitleClassName}>{id ? m.edit : m.create}</h1>
+        <RecipeAssistant draft={draft} isNew={!id} disabled={saving} onApply={update} />
+        <ToolbarActions>
+          <Button
+            type="submit"
+            form="recipe-editor-form"
+            variant="primary"
+            className={toolbarButtonClassName}
+            disabled={saving}
+          >
+            {saving ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Save className="size-4" aria-hidden />
+            )}
+            <span className={toolbarLabelClassName}>{saving ? m.saving : m.save}</span>
+          </Button>
+        </ToolbarActions>
+      </div>
       <form id="recipe-editor-form" noValidate onSubmit={save} aria-busy={saving}>
-        <div className="mb-5">
-          <h1 className={pageTitleClassName}>{id ? m.edit : m.create}</h1>
-          <ToolbarActions>
-            <Button
-              type="submit"
-              form="recipe-editor-form"
-              variant="primary"
-              className={toolbarButtonClassName}
-              disabled={saving}
-            >
-              {saving ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden />
-              ) : (
-                <Save className="size-4" aria-hidden />
-              )}
-              <span className={toolbarLabelClassName}>{saving ? m.saving : m.save}</span>
-            </Button>
-          </ToolbarActions>
-        </div>
         {error && (
           <div
             ref={alert}

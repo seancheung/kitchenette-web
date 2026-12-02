@@ -1,14 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  Check,
-  Clock3,
-  Ellipsis,
-  Maximize2,
-  Pencil,
-  Play,
-  SlidersHorizontal,
-  Trash2,
-} from "lucide-react";
+import { Check, Clock3, Ellipsis, Maximize2, Pencil, Play, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useApp } from "../app/context";
 import {
@@ -29,6 +20,7 @@ import { api, type Recipe } from "../lib/api";
 import { cn } from "../lib/cn";
 import { createIngredientMatcher } from "../lib/ingredientMentions";
 import MediaViewer, { type Attachment, MediaPreview } from "../reader/MediaViewer";
+import { RecipeMenuItems } from "../reader/RecipeMenuItems";
 import ServingDialog from "../reader/ServingDialog";
 
 type CookingState = { multiplier: number; prepared: string[] };
@@ -75,8 +67,12 @@ function readCookingState(key: string): CookingState {
 }
 
 function RecipeReader({ recipe }: { recipe: Recipe }) {
-  const { lang } = useApp();
+  const { lang, refreshLibrary } = useApp();
   const copy = reader[lang];
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }),
+    [lang],
+  );
   const navigate = useNavigate();
   const storageKey = `kitchenette.cooking.${recipe.id}`;
   const [cooking, setCooking] = useState(() => readCookingState(storageKey));
@@ -130,6 +126,7 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
     setDeleteError(false);
     try {
       await api.deleteRecipe(recipe.id);
+      refreshLibrary();
     } catch {
       setDeleteError(true);
       setDeleting(false);
@@ -159,20 +156,19 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
             trigger={<Ellipsis className="size-4" aria-hidden />}
             label={copy.more}
             triggerClassName={toolbarIconButtonClassName}
+            placement="bottom-end"
+            className="w-52 p-1"
           >
             {(close) => (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
+              <RecipeMenuItems
+                recipe={recipe}
+                copy={copy}
+                close={close}
+                onDelete={() => {
                   setDeleteError(false);
                   setDeleteOpen(true);
                 }}
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-muted"
-              >
-                <Trash2 className="size-4" />
-                {copy.delete}
-              </button>
+              />
             )}
           </Popover>
         </div>
@@ -362,6 +358,16 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
           </ol>
         </section>
       </div>
+      <dl className="mt-8 flex flex-wrap gap-x-5 gap-y-1 border-t border-line/70 pt-3 text-xs leading-5 text-subtle">
+        {(["createdAt", "updatedAt"] as const).map((field) => (
+          <div key={field} className="flex flex-wrap items-baseline gap-x-1.5">
+            <dt>{copy.sortFields[field]}</dt>
+            <dd>
+              <time dateTime={recipe[field]}>{dateFormat.format(new Date(recipe[field]))}</time>
+            </dd>
+          </div>
+        ))}
+      </dl>
       {servingsOpen && (
         <ServingDialog
           multiplier={cooking.multiplier}

@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { BookOpen, ChevronDown, Clock3, CookingPot, Plus, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/context";
 import {
   Button,
@@ -12,23 +12,24 @@ import {
   toolbarLabelClassName,
 } from "../components/ui";
 import { type ReaderCopy, reader } from "../i18n/reader";
-import { api, type Recipe } from "../lib/api";
+import { api, type RecipePage, type RecipeSummary, type TagCount } from "../lib/api";
 import { cn } from "../lib/cn";
+import { createRecipePager, type RecipeFeed } from "../lib/recipePager";
+import { LibrarySortMenu } from "../reader/LibrarySortMenu";
 
 function tagKey(label: string) {
   // Go lowercases each rune independently, using simple Unicode case mappings.
   return Array.from(label, (char) => (char === "\u0130" ? "i" : char.toLowerCase())).join("");
 }
 
-function countTags(recipes: Recipe[]) {
-  const counts = new Map<string, number>();
-  for (const recipe of recipes) {
-    for (const label of recipe.tags) {
-      const key = tagKey(label);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  return counts;
+// Render previous cards immediately when the router restores this history entry's scroll.
+let lastVisit: { entry: string; key: string; query: string; tag: string; page: RecipePage } | null =
+  null;
+let lastTags: { revision: number; counts: TagCount[] } | null = null;
+
+function initialFeed(key: string): RecipeFeed {
+  const page = lastVisit?.key === key ? lastVisit.page : null;
+  return { page, status: page ? "ready" : "loading" };
 }
 
 function filterStyle(selected: boolean) {
@@ -43,7 +44,7 @@ function RecipeCard({
   copy,
   onTag,
 }: {
-  recipe: Recipe;
+  recipe: RecipeSummary;
   copy: ReaderCopy;
   onTag: (tag: string) => void;
 }) {
@@ -125,71 +126,102 @@ function RecipeCard({
 }
 
 export default function Library() {
-  const { lang } = useApp();
+  const { lang, libraryRevision, recipeOrdering } = useApp();
   const copy = reader[lang];
-  const [query, setQuery] = useState("");
-  const [tag, setTag] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [tagCounts, setTagCounts] = useState(() => new Map<string, number>());
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const [attempt, setAttempt] = useState(0);
+  const entry = useLocation({
+    select: (location) =>
+      location.pathname === "/" ? (location.state.__TSR_key ?? location.href) : "",
+  });
+  const [query, setQuery] = useState(() => (lastVisit?.entry === entry ? lastVisit.query : ""));
+  const [tag, setTag] = useState(() => (lastVisit?.entry === entry ? lastVisit.tag : ""));
+  const q = query.trim();
+  const { sort, order } = recipeOrdering;
+  const key = JSON.stringify([entry, q, tag, sort, order, libraryRevision]);
+  const [feed, setFeed] = useState(() => initialFeed(key));
+  const loadPage = useRef<(() => Promise<void>) | null>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const [tagCounts, setTagCounts] = useState<TagCount[]>(() =>
+    lastTags?.revision === libraryRevision ? lastTags.counts : [],
+  );
+  const [tagRetry, setTagRetry] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry reloads filters after a connection failure.
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     api
-      .tags()
-      .then((values) => {
-        if (current) setTags(values);
+      .tagCounts(controller.signal)
+      .then((counts) => {
+        if (controller.signal.aborted) return;
+        lastTags = { revision: libraryRevision, counts };
+        setTagCounts(counts);
       })
       .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [attempt]);
+    return () => controller.abort();
+  }, [tagRetry, libraryRevision]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry repeats the same search request.
   useEffect(() => {
-    let current = true;
-    const handle = window.setTimeout(
-      () => {
-        setState("loading");
-        api
-          .listRecipes({ q: query.trim() || undefined, tag: tag || undefined })
-          .then((values) => {
-            if (!current) return;
-            setRecipes(values);
-            if (!query.trim() && !tag) setTagCounts(countTags(values));
-            setState("ready");
-          })
-          .catch(() => {
-            if (current) setState("error");
-          });
+    if (!entry) return;
+    const initial = initialFeed(key);
+    if (!initial.page) lastVisit = null;
+    setFeed(initial);
+    const pager = createRecipePager(
+      initial.page,
+      (cursor, signal) => api.listRecipeSummaries({ q, tag, sort, order, cursor }, signal),
+      (next) => {
+        if (next.status === "ready" && next.page) {
+          lastVisit = { entry, key, query: q, tag, page: next.page };
+        }
+        setFeed(next);
       },
-      query ? 160 : 0,
     );
+    loadPage.current = pager.load;
+    const timer = initial.page ? undefined : window.setTimeout(pager.load, q ? 160 : 0);
     return () => {
-      current = false;
-      window.clearTimeout(handle);
+      window.clearTimeout(timer);
+      pager.cancel();
+      loadPage.current = null;
     };
-  }, [query, tag, attempt]);
+  }, [entry, key, q, tag, sort, order]);
 
-  const filtered = Boolean(query.trim() || tag);
+  const nextCursor = feed.page?.nextCursor;
+  useEffect(() => {
+    const target = sentinel.current;
+    if (
+      !target ||
+      !nextCursor ||
+      feed.status !== "ready" ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+    const load = loadPage.current;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          observer.disconnect();
+          void load?.();
+        }
+      },
+      { rootMargin: "0px 0px 240px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [nextCursor, feed.status]);
+
+  const filtered = Boolean(q || tag);
+  const tags = tagCounts.map(({ label }) => label);
   const quickTags = useMemo(
     () =>
-      tags
-        .map((label) => ({ label, count: tagCounts.get(tagKey(label)) ?? 0 }))
+      [...tagCounts]
         .sort((a, b) => b.count - a.count)
         .slice(0, 4)
         .map(({ label }) => label),
-    [tags, tagCounts],
+    [tagCounts],
   );
   const activeKey = tagKey(tag);
   const activeTag = tags.find((label) => tagKey(label) === activeKey) ?? tag;
   const choices = ["", ...quickTags];
   if (activeTag && !quickTags.includes(activeTag)) choices.push(activeTag);
-  const hasResults = state !== "error" && recipes.length > 0;
+  const recipes = feed.page?.items ?? [];
   return (
     <section className="w-full pt-3 text-ink">
       <ToolbarActions>
@@ -202,9 +234,9 @@ export default function Library() {
           <span className={toolbarLabelClassName}>{copy.add}</span>
         </Link>
       </ToolbarActions>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className={pageTitleClassName}>{copy.library}</h1>
-        <div className="flex h-10 min-w-0 items-center gap-2 rounded-xl bg-muted px-3 text-subtle focus-within:ring-2 focus-within:ring-ink/40 sm:w-72">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)_auto]">
+        <h1 className={cn(pageTitleClassName, "col-span-full sm:col-span-1")}>{copy.library}</h1>
+        <div className="flex h-10 min-w-0 items-center gap-2 rounded-xl bg-muted px-3 text-subtle focus-within:ring-2 focus-within:ring-ink/40">
           <Search aria-hidden="true" className="size-4 shrink-0" />
           <input
             aria-label={copy.search}
@@ -225,6 +257,7 @@ export default function Library() {
             </button>
           )}
         </div>
+        <LibrarySortMenu />
       </div>
       {choices.length > 1 && (
         <nav aria-label={copy.tags} className="mt-3 flex flex-wrap items-center gap-1.5 sm:mt-4">
@@ -283,21 +316,51 @@ export default function Library() {
           )}
         </nav>
       )}
-      {hasResults ? (
-        <div
-          aria-busy={state === "loading"}
-          className="mt-2 grid grid-cols-1 sm:mt-5 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4"
-        >
-          {recipes.map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} copy={copy} onTag={setTag} />
-          ))}
-        </div>
-      ) : state === "error" ? (
+      {recipes.length > 0 ? (
+        <>
+          <div
+            aria-busy={feed.status === "loading"}
+            className="mt-2 grid grid-cols-1 sm:mt-5 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            {recipes.map((recipe) => (
+              <RecipeCard key={recipe.id} recipe={recipe} copy={copy} onTag={setTag} />
+            ))}
+          </div>
+          {nextCursor && (
+            <div ref={sentinel} className="mt-5 flex flex-col items-center gap-2 text-sm">
+              {feed.status === "error" && (
+                <p role="alert" className="text-subtle">
+                  {copy.loadMoreError}
+                </p>
+              )}
+              {feed.status === "loading" ? (
+                <p role="status" className="py-2 text-subtle">
+                  {copy.loadingMore}
+                </p>
+              ) : (
+                <Button
+                  className={toolbarButtonClassName}
+                  onClick={() => void loadPage.current?.()}
+                >
+                  {feed.status === "error" ? copy.retry : copy.loadMore}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      ) : feed.status === "error" ? (
         <div role="alert" className="grid justify-items-center gap-4 py-24 text-center">
           <p>{copy.loadError}</p>
-          <Button onClick={() => setAttempt((n) => n + 1)}>{copy.retry}</Button>
+          <Button
+            onClick={() => {
+              setTagRetry((n) => n + 1);
+              void loadPage.current?.();
+            }}
+          >
+            {copy.retry}
+          </Button>
         </div>
-      ) : state === "loading" ? (
+      ) : feed.status === "loading" ? (
         <p role="status" className="py-20 text-center text-sm text-subtle">
           {copy.loading}
         </p>

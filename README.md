@@ -37,3 +37,19 @@ Use a Docker network shared with the API container. Set `API_UPSTREAM` to its re
 Create a recipe with a title, optional notes, tags and time, then add ingredients and steps. Quantities may be numeric or descriptive. The serving multiplier applies to the original numeric quantities; text amounts are shown as entered. Attach a cover or step photos and videos. The API compresses PNG and JPEG uploads and stores media on disk.
 
 Use Preferences to switch between English and Simplified Chinese, or system, light and dark appearance. Interface choices are saved on this device. Recipe content is displayed in the language in which it was entered.
+
+The library initially shows the most recently updated recipes first. Use the sort control to order recipes by name, creation time, update time, cooking time or number of distinct ingredients, in either direction. Your browser remembers the selection across visits. The detail page displays creation and update times in your local time zone.
+
+The library loads 24 recipes at a time. Scrolling near the end loads the next page. Changing the search, tag filter or sort starts a new list.
+
+## Import, export and sharing
+
+Open Preferences and select Import and export to download the whole library or import a Kitchenette ZIP. Each ZIP includes recipe JSON, cover photos and step images or videos. Attachment paths are relative to the ZIP, so it can be shared across servers. Importing the same file again adds another independently editable copy of every recipe.
+
+On a recipe's detail page, open More actions to export that recipe alone or copy it as Markdown. Markdown includes the recipe text, original ingredient quantities and numbered steps. To share photos and videos with the recipe, export the ZIP.
+
+## AI assistance
+
+Open Preferences and select the AI service settings. Choose OpenAI-compatible or Anthropic-compatible, enter the service's API base URL and model ID, and supply an API key if the service requires one. The configuration is shared by clients of this Kitchenette server.
+
+In a new recipe, paste recipe text to extract a draft. The editor can also organize a recipe you are writing. It can add missing ingredients, clarify instructions, and add, reorder, split or combine steps. Use the optional editing instructions to specify what to change or keep, such as separating preparation from cooking. The provider receives the recipe text and these instructions. Review the draft, go back to revise your instructions, or apply the result to the editor and save when ready.

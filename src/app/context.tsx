@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { appText } from "../i18n/app";
+import { parseRecipeOrdering, type RecipeOrdering } from "../lib/librarySort";
 
 export type Language = keyof typeof appText;
 export type Theme = "system" | "light" | "dark";
@@ -25,12 +26,20 @@ interface Preferences {
   setLang: (value: Language) => void;
   theme: Theme;
   setTheme: (value: Theme) => void;
+  recipeOrdering: RecipeOrdering;
+  setRecipeOrdering: (value: RecipeOrdering) => void;
   copy: typeof appText.en;
+  libraryRevision: number;
+  refreshLibrary: () => void;
 }
 
 const AppContext = createContext<Preferences | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const [libraryRevision, setLibraryRevision] = useState(0);
+  const [recipeOrdering, setOrdering] = useState(() =>
+    parseRecipeOrdering(readPreference("recipeSort")),
+  );
   const [lang, setLanguage] = useState<Language>(() => {
     const saved = readPreference("language");
     if (saved === "en" || saved === "zh-CN") return saved;
@@ -60,7 +69,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         lang,
         theme,
+        recipeOrdering,
+        setRecipeOrdering(value) {
+          if (recipeOrdering.sort === value.sort && recipeOrdering.order === value.order) return;
+          storePreference("recipeSort", `${value.sort}:${value.order}`);
+          setOrdering(value);
+        },
         copy: appText[lang],
+        libraryRevision,
+        refreshLibrary: () => setLibraryRevision((value) => value + 1),
         setLang(value) {
           storePreference("language", value);
           setLanguage(value);
