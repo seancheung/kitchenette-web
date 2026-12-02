@@ -63,8 +63,6 @@ export const reader = {
     cover: "Cover",
     media: "Photos and videos",
     openMedia: "Open attachment",
-    previous: "Previous attachment",
-    next: "Next attachment",
     back: "Recipe library",
   },
   "zh-CN": {
@@ -131,8 +129,6 @@ export const reader = {
     cover: "封面",
     media: "照片与视频",
     openMedia: "查看附件",
-    previous: "上一个附件",
-    next: "下一个附件",
     back: "食谱库",
   },
 } as const;
