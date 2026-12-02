@@ -1,0 +1,8 @@
+{
+  "files": {
+    "includes": ["**", "!!**/dist", "!!**/design", "!!**/node_modules", "!**/package-lock.json"]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
+  "css": { "parser": { "tailwindDirectives": true } }
+}

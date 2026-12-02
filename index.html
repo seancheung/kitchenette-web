@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" class="scroll-pt-18 [scrollbar-gutter:stable] sm:scroll-pt-20">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Kitchenette</title>
+    <script>
+      try {
+        const saved = localStorage.getItem("kitchenette.theme");
+        document.documentElement.dataset.theme =
+          saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+            ? "dark" : "light";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

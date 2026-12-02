@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-ink: var(--ink);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-scrim: var(--scrim);
+  --color-media-overlay: rgb(0 0 0 / 55%);
+  --color-media-ink: #ffffff;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --canvas: #fdfdfd;
+    --surface: #ffffff;
+    --muted: #f0f0f2;
+    --ink: #1b1b1e;
+    --subtle: #626267;
+    --line: #dcdce0;
+    --accent: #1b1b1e;
+    --on-accent: #ffffff;
+    --scrim: rgb(28 28 32 / 24%);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #141416;
+    --surface: #1e1e21;
+    --muted: #2b2b2f;
+    --ink: #f4f4f5;
+    --subtle: #b1b1ba;
+    --line: #424249;
+    --accent: #f2f2f4;
+    --on-accent: #19191b;
+    --scrim: rgb(0 0 0 / 58%);
+  }
+  body {
+    @apply m-0 min-w-0 bg-canvas font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-ink;
+  }
+  button:not(:disabled),
+  a {
+    @apply cursor-pointer;
+  }
+}
