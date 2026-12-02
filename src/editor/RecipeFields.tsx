@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Ellipsis, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Crop, Ellipsis, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { Button, Popover, sectionTitleClassName } from "../components/ui";
 import type { EditorMessages } from "../i18n/editor";
 import { parseAmount } from "../lib/amount";
@@ -96,11 +96,13 @@ export function CoverField({
   messages: m,
   cover,
   onPick,
+  onCrop,
   onRemove,
 }: {
   messages: EditorMessages;
   cover: Draft["cover"];
   onPick: (files: File[]) => void;
+  onCrop: (photo: Attachment) => void;
   onRemove: () => void;
 }) {
   return (
@@ -109,24 +111,7 @@ export function CoverField({
         {m.cover}
       </h2>
       {cover ? (
-        <div className="flex items-center gap-3 lg:flex-col lg:items-start">
-          <img
-            src={cover.url}
-            alt={m.cover}
-            className="h-20 w-28 shrink-0 rounded-xl object-cover lg:h-40 lg:w-full"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <FilePicker accept={imageAccept} label={m.changeCover} onPick={onPick} />
-            <button
-              className={iconButton}
-              type="button"
-              aria-label={m.removeCover}
-              onClick={onRemove}
-            >
-              <Trash2 size={16} aria-hidden />
-            </button>
-          </div>
-        </div>
+        <MediaPreview isCover attachment={cover} messages={m} onCrop={onCrop} onRemove={onRemove} />
       ) : (
         <div className="flex min-h-20 items-center justify-center rounded-xl border border-dashed border-line bg-muted/35 lg:min-h-40">
           <FilePicker
@@ -144,17 +129,25 @@ export function CoverField({
 
 function MediaPreview({
   attachment,
+  isCover = false,
   messages,
+  onCrop,
   onRemove,
 }: {
   attachment: Attachment;
+  isCover?: boolean;
   messages: EditorMessages;
+  onCrop: (photo: Attachment) => void;
   onRemove: () => void;
 }) {
   return (
     <div className="relative min-w-0 overflow-hidden rounded-xl bg-muted">
       {attachment.kind === "image" ? (
-        <img src={attachment.url} alt={attachment.name} className="h-32 w-full object-cover" />
+        <img
+          src={attachment.url}
+          alt={isCover ? messages.cover : attachment.name}
+          className={cn("h-32 w-full object-cover", isCover && "lg:h-40")}
+        />
       ) : (
         <video
           controls
@@ -166,13 +159,25 @@ function MediaPreview({
           src={attachment.url}
         />
       )}
+      {attachment.kind === "image" && (
+        <button
+          type="button"
+          className={cn(iconButton, "absolute start-1.5 top-1.5 bg-canvas/90 text-ink shadow-sm")}
+          aria-label={`${messages.cropPhoto}: ${attachment.name}`}
+          title={messages.cropPhoto}
+          onClick={() => onCrop(attachment)}
+        >
+          <Crop size={16} aria-hidden />
+        </button>
+      )}
       <button
         type="button"
         className={cn(
           iconButton,
           "absolute end-1.5 top-1.5 size-7 bg-canvas/90 text-ink shadow-sm",
         )}
-        aria-label={`${messages.removeMedia}: ${attachment.name}`}
+        aria-label={isCover ? messages.removeCover : `${messages.removeMedia}: ${attachment.name}`}
+        title={isCover ? messages.removeCover : messages.removeMedia}
         onClick={onRemove}
       >
         <X size={14} aria-hidden />
@@ -186,11 +191,13 @@ export function StepFields({
   messages: m,
   onChange,
   onPick,
+  onCrop,
 }: {
   rows: StepRow[];
   messages: EditorMessages;
   onChange: (rows: StepRow[]) => void;
   onPick: (key: string, files: File[]) => void;
+  onCrop: (photo: Attachment) => void;
 }) {
   function update(key: string, partial: Partial<StepRow>) {
     onChange(rows.map((row) => (row.key === key ? { ...row, ...partial } : row)));
@@ -291,6 +298,7 @@ export function StepFields({
                       key={attachment.draftKey ?? attachment.id}
                       attachment={attachment}
                       messages={m}
+                      onCrop={onCrop}
                       onRemove={() =>
                         update(row.key, {
                           media: row.media.filter((_, current) => current !== mediaIndex),

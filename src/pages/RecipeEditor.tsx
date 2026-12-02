@@ -20,6 +20,7 @@ import {
   toRecipeInput,
 } from "../editor/draft";
 import { inputStyle, TagField } from "../editor/fields";
+import { ImageCropDialog } from "../editor/ImageCropDialog";
 import { RecipeAssistant } from "../editor/RecipeAssistant";
 import { CoverField, IngredientFields, StepFields } from "../editor/RecipeFields";
 import { editorMessages } from "../i18n/editor";
@@ -59,6 +60,7 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [error, setError] = useState<FormError | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cropTarget, setCropTarget] = useState<Attachment | null>(null);
   const busy = useRef(false);
   const persistedId = useRef(id);
   const mounted = useRef(false);
@@ -147,6 +149,33 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
     setDraft((current) => ({ ...current, ...changes }));
   }
 
+  function localAttachment(file: File, kind: Media["kind"]): Attachment {
+    const url = URL.createObjectURL(file);
+    previewUrls.current.add(url);
+    return { id: localKey(), name: file.name, kind, file, url };
+  }
+
+  function applyCrop(file: File) {
+    if (!cropTarget) return;
+    setCropTarget(null);
+    if (file.size > 256 * 1024 * 1024) {
+      setError({ key: "tooLarge" });
+      return;
+    }
+    const replacement = localAttachment(file, "image");
+    if (cropTarget === draft.cover) {
+      update({ cover: replacement });
+    } else {
+      update({
+        steps: draft.steps.map((row) =>
+          row.media.includes(cropTarget)
+            ? { ...row, media: row.media.map((item) => (item === cropTarget ? replacement : item)) }
+            : row,
+        ),
+      });
+    }
+  }
+
   function pickFiles(files: File[], stepKey?: string) {
     const currentStep = stepKey ? draft.steps.find((row) => row.key === stepKey) : undefined;
     if (stepKey && !currentStep) return;
@@ -167,11 +196,7 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
       }
       selected.push({ file, kind });
     }
-    const attachments = selected.map(({ file, kind }) => {
-      const url = URL.createObjectURL(file);
-      previewUrls.current.add(url);
-      return { id: localKey(), name: file.name, kind, file, url };
-    });
+    const attachments = selected.map(({ file, kind }) => localAttachment(file, kind));
     if (currentStep) {
       update({
         steps: draft.steps.map((row) =>
@@ -356,6 +381,7 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
           <CoverField
             messages={m}
             cover={draft.cover}
+            onCrop={setCropTarget}
             onPick={(files) => pickFiles(files)}
             onRemove={() => update({ cover: null })}
           />
@@ -366,12 +392,21 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
           />
           <StepFields
             rows={draft.steps}
+            onCrop={setCropTarget}
             messages={m}
             onChange={(steps) => update({ steps })}
             onPick={(key, files) => pickFiles(files, key)}
           />
         </fieldset>
       </form>
+      {cropTarget && (
+        <ImageCropDialog
+          photo={cropTarget}
+          messages={m}
+          onClose={() => setCropTarget(null)}
+          onApply={applyCrop}
+        />
+      )}
     </div>
   );
 }
