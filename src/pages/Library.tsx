@@ -9,7 +9,7 @@ import {
   pageTitleClassName,
   ToolbarActions,
   toolbarButtonClassName,
-  toolbarLabelClassName,
+  toolbarIconButtonClassName,
 } from "../components/ui";
 import { type ReaderCopy, reader } from "../i18n/reader";
 import { api, type RecipePage, type RecipeSummary, type TagCount } from "../lib/api";
@@ -228,15 +228,15 @@ export default function Library() {
         <Link
           to="/recipes/new"
           aria-label={copy.add}
-          className={buttonClassName("primary", toolbarButtonClassName)}
+          title={copy.add}
+          className={buttonClassName("primary", toolbarIconButtonClassName)}
         >
           <Plus className="size-4" aria-hidden="true" />
-          <span className={toolbarLabelClassName}>{copy.add}</span>
         </Link>
       </ToolbarActions>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)_auto]">
         <h1 className={cn(pageTitleClassName, "col-span-full sm:col-span-1")}>{copy.library}</h1>
-        <div className="flex h-10 min-w-0 items-center gap-2 rounded-xl bg-muted px-3 text-subtle focus-within:ring-2 focus-within:ring-ink/40">
+        <div className="input-focus flex h-10 min-w-0 items-center gap-2 rounded-xl border border-transparent bg-muted px-3 text-subtle">
           <Search aria-hidden="true" className="size-4 shrink-0" />
           <input
             aria-label={copy.search}

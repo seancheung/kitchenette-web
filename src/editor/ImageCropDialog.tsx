@@ -31,9 +31,15 @@ export function ImageCropDialog({
   onApply: (file: File) => void;
 }) {
   const image = useRef<HTMLImageElement>(null);
+  const cancelled = useRef(false);
   const [crop, setCrop] = useState<PercentCrop>();
   const [encoding, setEncoding] = useState(false);
   const [error, setError] = useState(false);
+
+  function cancel() {
+    cancelled.current = true;
+    onClose();
+  }
 
   function resetCrop() {
     setCrop({ unit: "%", x: 0, y: 0, width: 100, height: 100 });
@@ -52,6 +58,7 @@ export function ImageCropDialog({
   async function apply() {
     const source = image.current;
     if (!source || !crop?.width || !crop.height || encoding) return;
+    cancelled.current = false;
     setEncoding(true);
     setError(false);
     try {
@@ -75,7 +82,7 @@ export function ImageCropDialog({
       );
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("Image encoding failed");
-      if (source !== image.current) return;
+      if (cancelled.current || source !== image.current) return;
       const name = `${photo.name.replace(/\.[^.]+$/, "")}.png`;
       onApply(new File([blob], name, { type: blob.type }));
     } catch {
@@ -89,7 +96,7 @@ export function ImageCropDialog({
     <Dialog
       open
       title={m.cropPhoto}
-      onClose={onClose}
+      onClose={cancel}
       className="flex h-[min(90dvh,42rem)] max-w-2xl flex-col [@media(max-height:30rem)]:p-3"
     >
       <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl bg-muted p-2 [container-type:size]">
@@ -132,7 +139,7 @@ export function ImageCropDialog({
             {m.resetCrop}
           </Button>
         </fieldset>
-        <Button onClick={onClose}>{m.cancelCrop}</Button>
+        <Button onClick={cancel}>{m.cancelCrop}</Button>
         <Button
           variant="primary"
           disabled={encoding || !crop?.width || !crop.height}

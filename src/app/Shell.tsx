@@ -15,6 +15,7 @@ import { useState } from "react";
 import { AISettingsDialog } from "../components/AISettingsDialog";
 import { ArchiveDialog } from "../components/ArchiveDialog";
 import {
+  DialogPresence,
   Popover,
   pageTitleClassName,
   ToolbarTarget,
@@ -115,7 +116,9 @@ function PreferencesMenu() {
           </div>
         )}
       </Popover>
-      {panel === "ai" && <AISettingsDialog onClose={() => setPanel(null)} />}
+      <DialogPresence>
+        {panel === "ai" && <AISettingsDialog onClose={() => setPanel(null)} />}
+      </DialogPresence>
       <ArchiveDialog open={panel === "archives"} onClose={() => setPanel(null)} />
     </>
   );

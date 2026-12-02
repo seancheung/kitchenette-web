@@ -4,10 +4,10 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useApp } from "../app/context";
 import {
   Button,
+  DialogPresence,
   pageTitleClassName,
   ToolbarActions,
-  toolbarButtonClassName,
-  toolbarLabelClassName,
+  toolbarIconButtonClassName,
 } from "../components/ui";
 import {
   type Attachment,
@@ -303,7 +303,9 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
             type="submit"
             form="recipe-editor-form"
             variant="primary"
-            className={toolbarButtonClassName}
+            aria-label={saving ? m.saving : m.save}
+            title={saving ? m.saving : m.save}
+            className={toolbarIconButtonClassName}
             disabled={saving}
           >
             {saving ? (
@@ -311,7 +313,6 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
             ) : (
               <Save className="size-4" aria-hidden />
             )}
-            <span className={toolbarLabelClassName}>{saving ? m.saving : m.save}</span>
           </Button>
         </ToolbarActions>
       </div>
@@ -399,14 +400,16 @@ function EditorSession({ id, onRetry }: { id?: string; onRetry: () => void }) {
           />
         </fieldset>
       </form>
-      {cropTarget && (
-        <ImageCropDialog
-          photo={cropTarget}
-          messages={m}
-          onClose={() => setCropTarget(null)}
-          onApply={applyCrop}
-        />
-      )}
+      <DialogPresence>
+        {cropTarget && (
+          <ImageCropDialog
+            photo={cropTarget}
+            messages={m}
+            onClose={() => setCropTarget(null)}
+            onApply={applyCrop}
+          />
+        )}
+      </DialogPresence>
     </div>
   );
 }

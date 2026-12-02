@@ -1,7 +1,7 @@
 export const aiEditorMessages = {
   en: {
-    extract: "Create from text",
-    polish: "Organize with AI",
+    extract: "Smart Import",
+    polish: "Smart Organize",
     source: "Recipe text",
     sourceHint: "Paste your recipe, ingredients, or cooking notes…",
     instructions: "Editing instructions (optional)",
@@ -29,8 +29,8 @@ export const aiEditorMessages = {
     attachments: (count: number) => (count === 1 ? "1 attachment" : `${count} attachments`),
   },
   "zh-CN": {
-    extract: "从文字创建",
-    polish: "AI 整理食谱",
+    extract: "智能导入",
+    polish: "智能整理",
     source: "食谱原文",
     sourceHint: "粘贴食谱、食材清单或烹饪笔记…",
     instructions: "整理说明（选填）",

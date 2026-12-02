@@ -69,7 +69,7 @@ export default function ServingDialog({
         <label htmlFor={fieldId} className="mt-4 block text-sm font-semibold text-ink">
           {copy.custom}
         </label>
-        <div className="mt-2 flex items-center rounded-xl border border-line bg-canvas px-3.5 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
+        <div className="input-focus mt-2 flex items-center rounded-xl border border-line bg-canvas px-3.5">
           <input
             id={fieldId}
             type="text"

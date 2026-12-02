@@ -5,7 +5,7 @@ import type { EditorMessages } from "../i18n/editor";
 import { cn } from "../lib/cn";
 
 export const inputStyle =
-  "w-full min-w-0 rounded-lg border border-line bg-canvas px-3 py-2 text-ink outline-none placeholder:text-subtle focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-muted disabled:text-subtle";
+  "input-focus w-full min-w-0 rounded-lg border border-line bg-canvas px-3 py-2 text-ink outline-none placeholder:text-subtle disabled:bg-muted disabled:text-subtle";
 export const iconButton =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-40";
 export const addButtonStyle = "min-h-8 gap-1.5 px-3 py-1.5 text-sm font-normal";
@@ -54,7 +54,7 @@ export function TagField({ messages, tags, suggestions, onChange }: TagFieldProp
       {tags.length < 100 && (
         <Popover
           label={messages.addTag}
-          triggerClassName={addButtonStyle}
+          triggerClassName="min-h-8 text-xs font-medium"
           trigger={
             <>
               <Plus size={15} aria-hidden />
@@ -64,7 +64,7 @@ export function TagField({ messages, tags, suggestions, onChange }: TagFieldProp
         >
           {(close) => (
             <div className="w-60 max-w-full p-2">
-              <div className="flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 focus-within:border-ink">
+              <div className="input-focus flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5">
                 <Search size={15} className="shrink-0 text-subtle" aria-hidden />
                 <input
                   className="min-w-0 flex-1 bg-transparent py-2 text-sm text-ink outline-none"
@@ -141,7 +141,7 @@ export function UnitField({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center rounded-lg border border-line bg-canvas ps-2.5 pe-1 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink",
+        "input-focus flex min-w-0 items-center rounded-lg border border-line bg-canvas ps-2.5 pe-1",
         disabled && "bg-muted",
       )}
     >

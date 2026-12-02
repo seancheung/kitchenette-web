@@ -2,7 +2,7 @@ import { Clock3, LoaderCircle, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../app/context";
 import { AISettingsDialog } from "../components/AISettingsDialog";
-import { Button, Dialog } from "../components/ui";
+import { Button, Dialog, DialogPresence } from "../components/ui";
 import { aiEditorMessages } from "../i18n/aiEditor";
 import { editorMessages } from "../i18n/editor";
 import { type AIAssistRequest, aiApi } from "../lib/ai";
@@ -199,87 +199,95 @@ function AssistantDialog({
     }
   }
 
-  if (showSettings)
-    return (
-      <AISettingsDialog onClose={() => setShowSettings(false)} onSaved={() => setFailure(null)} />
-    );
-
   return (
-    <Dialog
-      open
-      title={candidate ? m.preview : m[mode]}
-      onClose={onClose}
-      className="flex max-w-xl flex-col overflow-hidden"
-    >
-      <div className="-m-1.5 min-h-0 overflow-y-auto p-1.5">
-        {candidate ? (
-          <DraftPreview preview={candidate} original={mode === "polish" ? draft : undefined} />
-        ) : (
-          <div className="grid gap-3">
-            <p className="text-sm leading-6 text-subtle">
-              {mode === "extract" ? m.extractHint : m.polishHint}
-            </p>
-            {inputError && (
-              <p role="alert" className="rounded-xl bg-muted px-3 py-2 text-sm">
-                {inputError}
+    <>
+      <Dialog
+        open={!showSettings}
+        title={candidate ? m.preview : m[mode]}
+        onClose={onClose}
+        className="flex max-w-xl flex-col overflow-hidden"
+      >
+        <div className="-m-1.5 min-h-0 overflow-y-auto p-1.5">
+          {candidate ? (
+            <DraftPreview preview={candidate} original={mode === "polish" ? draft : undefined} />
+          ) : (
+            <div className="grid gap-3">
+              <p className="text-sm leading-6 text-subtle">
+                {mode === "extract" ? m.extractHint : m.polishHint}
               </p>
-            )}
-            <label className="grid gap-1.5 text-sm font-medium">
-              {mode === "extract" ? m.source : m.instructions}
-              <textarea
-                rows={mode === "extract" ? 6 : 3}
-                className={cn(inputStyle, "resize-y text-sm leading-6 font-normal")}
-                value={input}
-                placeholder={mode === "extract" ? m.sourceHint : m.instructionsHint}
-                disabled={pending}
-                onChange={(event) => setInput(event.target.value)}
-              />
-            </label>
-          </div>
-        )}
-        {failure && (
-          <div className="mt-3 rounded-xl bg-muted px-3 py-2 text-sm" role="alert">
-            <p>{m[failure]}</p>
-            {(failure === "unconfigured" || failure === "auth" || failure === "failed") && (
-              <button
-                type="button"
-                onClick={() => setShowSettings(true)}
-                className="mt-1 rounded-sm font-medium underline underline-offset-2"
-              >
-                {m.configure}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="mt-4 flex shrink-0 flex-wrap justify-end gap-2">
-        <Button className={addButtonStyle} onClick={candidate ? () => setCandidate(null) : onClose}>
-          {candidate ? m.back : m.cancel}
-        </Button>
-        {candidate ? (
+              {inputError && (
+                <p role="alert" className="rounded-xl bg-muted px-3 py-2 text-sm">
+                  {inputError}
+                </p>
+              )}
+              <label className="grid gap-1.5 text-sm font-medium">
+                {mode === "extract" ? m.source : m.instructions}
+                <textarea
+                  rows={mode === "extract" ? 6 : 3}
+                  className={cn(inputStyle, "resize-y text-sm leading-6 font-normal")}
+                  value={input}
+                  placeholder={mode === "extract" ? m.sourceHint : m.instructionsHint}
+                  disabled={pending}
+                  onChange={(event) => setInput(event.target.value)}
+                />
+              </label>
+            </div>
+          )}
+          {failure && (
+            <div className="mt-3 rounded-xl bg-muted px-3 py-2 text-sm" role="alert">
+              <p>{m[failure]}</p>
+              {(failure === "unconfigured" || failure === "auth" || failure === "failed") && (
+                <button
+                  type="button"
+                  onClick={() => setShowSettings(true)}
+                  className="mt-1 rounded-sm font-medium underline underline-offset-2"
+                >
+                  {m.configure}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="mt-4 flex shrink-0 flex-wrap justify-end gap-2">
           <Button
-            variant="primary"
             className={addButtonStyle}
-            onClick={() => {
-              onApply(candidate.draft);
-              onClose();
-            }}
+            onClick={candidate ? () => setCandidate(null) : onClose}
           >
-            {m.apply}
+            {candidate ? m.back : m.cancel}
           </Button>
-        ) : (
-          <Button
-            variant="primary"
-            className={addButtonStyle}
-            disabled={pending || Boolean(inputError) || (mode === "extract" && !input.trim())}
-            onClick={generate}
-          >
-            {pending && <LoaderCircle size={15} aria-hidden className="animate-spin" />}
-            <span aria-live="polite">{pending ? m.generating : m.generate}</span>
-          </Button>
+          {candidate ? (
+            <Button
+              variant="primary"
+              className={addButtonStyle}
+              onClick={() => {
+                onApply(candidate.draft);
+                onClose();
+              }}
+            >
+              {m.apply}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              className={addButtonStyle}
+              disabled={pending || Boolean(inputError) || (mode === "extract" && !input.trim())}
+              onClick={generate}
+            >
+              {pending && <LoaderCircle size={15} aria-hidden className="animate-spin" />}
+              <span aria-live="polite">{pending ? m.generating : m.generate}</span>
+            </Button>
+          )}
+        </div>
+      </Dialog>
+      <DialogPresence>
+        {showSettings && (
+          <AISettingsDialog
+            onClose={() => setShowSettings(false)}
+            onSaved={() => setFailure(null)}
+          />
         )}
-      </div>
-    </Dialog>
+      </DialogPresence>
+    </>
   );
 }
 
@@ -303,14 +311,16 @@ export function RecipeAssistant({
         <Sparkles size={15} aria-hidden />
         {aiEditorMessages[lang][mode]}
       </Button>
-      {open && (
-        <AssistantDialog
-          mode={mode}
-          draft={draft}
-          onClose={() => setOpen(false)}
-          onApply={onApply}
-        />
-      )}
+      <DialogPresence>
+        {open && (
+          <AssistantDialog
+            mode={mode}
+            draft={draft}
+            onClose={() => setOpen(false)}
+            onApply={onApply}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }

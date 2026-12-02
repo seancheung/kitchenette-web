@@ -6,13 +6,12 @@ import {
   Button,
   buttonClassName,
   Dialog,
+  DialogPresence,
   Popover,
   pageTitleClassName,
   sectionTitleClassName,
   ToolbarActions,
-  toolbarButtonClassName,
   toolbarIconButtonClassName,
-  toolbarLabelClassName,
 } from "../components/ui";
 import { reader } from "../i18n/reader";
 import { parseAmount, scaleAmount } from "../lib/amount";
@@ -147,10 +146,11 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
           <Link
             to="/recipes/$id/edit"
             params={{ id: recipe.id }}
-            className={buttonClassName("secondary", toolbarButtonClassName)}
+            aria-label={copy.edit}
+            title={copy.edit}
+            className={buttonClassName("secondary", toolbarIconButtonClassName)}
           >
             <Pencil aria-hidden="true" className="size-4" />
-            <span className={toolbarLabelClassName}>{copy.edit}</span>
           </Link>
           <Popover
             trigger={<Ellipsis className="size-4" aria-hidden />}
@@ -188,21 +188,22 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
                 "contents md:col-start-2 md:row-start-1 md:flex md:flex-col md:items-start md:self-center",
             )}
           >
-            <h1
-              className={cn(
-                pageTitleClassName,
-                "col-start-1 row-start-1 max-w-full self-end break-words md:self-auto",
+            <div className="col-start-1 row-start-1 min-w-0 max-w-full self-center md:self-auto">
+              <h1 className={cn(pageTitleClassName, "break-words")}>{recipe.title}</h1>
+              {recipe.minutes !== null && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-subtle">
+                  <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
+                  {copy.cookingTime(recipe.minutes)}
+                </p>
               )}
-            >
-              {recipe.title}
-            </h1>
+            </div>
             {recipe.description && (
               <p className="col-span-full mt-2 max-w-prose whitespace-pre-wrap break-words text-sm leading-6 text-subtle">
                 {recipe.description}
               </p>
             )}
-            {(recipe.tags.length > 0 || recipe.minutes !== null) && (
-              <div className="col-start-1 row-start-2 mt-1 flex max-w-full flex-wrap items-center gap-1.5 self-start md:mt-3">
+            {recipe.tags.length > 0 && (
+              <div className="col-span-full mt-2 flex max-w-full flex-wrap items-center gap-1.5 md:mt-3">
                 {recipe.tags.map((tag) => (
                   <span
                     key={tag}
@@ -211,12 +212,6 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
                     {tag}
                   </span>
                 ))}
-                {recipe.minutes !== null && (
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-subtle">
-                    <Clock3 className="size-3.5" aria-hidden="true" />
-                    {copy.minutes(recipe.minutes)}
-                  </span>
-                )}
               </div>
             )}
           </div>
@@ -225,7 +220,7 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
               type="button"
               aria-label={`${copy.openMedia}: ${copy.cover}`}
               onClick={() => setMediaIndex(0)}
-              className="group relative col-start-2 row-span-2 row-start-1 aspect-square w-full self-start overflow-hidden rounded-xl bg-muted md:col-start-1 md:row-span-1 md:aspect-[2/1] md:max-h-44"
+              className="group relative col-start-2 row-start-1 aspect-square w-full self-start overflow-hidden rounded-xl bg-muted md:col-start-1 md:aspect-[2/1] md:max-h-44"
             >
               <img src={recipe.cover.url} alt={recipe.title} className="size-full object-cover" />
               <span className="absolute right-3 bottom-3 rounded-full bg-media-overlay p-2 text-media-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -368,26 +363,30 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
           </div>
         ))}
       </dl>
-      {servingsOpen && (
-        <ServingDialog
-          multiplier={cooking.multiplier}
-          ingredients={recipe.ingredients}
-          onClose={() => setServingsOpen(false)}
-          onApply={(multiplier) => {
-            setCooking((previous) => ({ ...previous, multiplier }));
-            setServingsOpen(false);
-          }}
-        />
-      )}
-      {mediaIndex !== null && (
-        <MediaViewer
-          entries={entries}
-          index={mediaIndex}
-          copy={copy}
-          onChange={setMediaIndex}
-          onClose={() => setMediaIndex(null)}
-        />
-      )}
+      <DialogPresence>
+        {servingsOpen && (
+          <ServingDialog
+            multiplier={cooking.multiplier}
+            ingredients={recipe.ingredients}
+            onClose={() => setServingsOpen(false)}
+            onApply={(multiplier) => {
+              setCooking((previous) => ({ ...previous, multiplier }));
+              setServingsOpen(false);
+            }}
+          />
+        )}
+      </DialogPresence>
+      <DialogPresence>
+        {mediaIndex !== null && (
+          <MediaViewer
+            entries={entries}
+            index={mediaIndex}
+            copy={copy}
+            onChange={setMediaIndex}
+            onClose={() => setMediaIndex(null)}
+          />
+        )}
+      </DialogPresence>
       <Dialog
         open={deleteOpen}
         onClose={() => {

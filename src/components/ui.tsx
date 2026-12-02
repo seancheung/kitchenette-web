@@ -12,13 +12,17 @@ import {
   useFloating,
   useInteractions,
   useRole,
+  useTransitionStatus,
 } from "@floating-ui/react";
 import { X } from "lucide-react";
 import {
   type ButtonHTMLAttributes,
   createContext,
+  type ReactElement,
   type ReactNode,
+  useCallback,
   useContext,
+  useEffect,
   useId,
   useState,
 } from "react";
@@ -28,10 +32,33 @@ import { cn } from "../lib/cn";
 
 export const ToolbarTarget = createContext<HTMLElement | null>(null);
 export const toolbarButtonClassName = "min-h-9 min-w-9 shrink-0 px-2 min-[400px]:px-3";
-export const toolbarLabelClassName = "sr-only min-[400px]:not-sr-only";
-export const toolbarIconButtonClassName = "size-9 shrink-0 p-0";
+export const toolbarIconButtonClassName = "size-9 min-h-9 shrink-0 p-0";
 export const pageTitleClassName = "text-2xl font-semibold tracking-tight";
 export const sectionTitleClassName = "text-lg font-semibold tracking-tight text-ink sm:text-xl";
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+const DialogExitContext = createContext<(() => void) | null>(null);
+
+// Keep the last dialog and its contents mounted until Floating UI finishes the exit.
+export function DialogPresence({ children }: { children: ReactElement | false | null }) {
+  const open = Boolean(children);
+  const [slot, setSlot] = useState({ dialog: children, open, key: 0 });
+  if (open !== slot.open || (children && children !== slot.dialog)) {
+    setSlot({
+      dialog: children || slot.dialog,
+      open,
+      // Reopening during an exit starts a fresh editing session.
+      key: open && !slot.open ? slot.key + 1 : slot.key,
+    });
+  }
+  const release = useCallback(() => setSlot((old) => ({ ...old, dialog: null })), []);
+  return (
+    <DialogExitContext.Provider key={slot.key} value={open ? null : release}>
+      {children || slot.dialog}
+    </DialogExitContext.Provider>
+  );
+}
 
 export function ToolbarActions({ children }: { children: ReactNode }) {
   const target = useContext(ToolbarTarget);
@@ -87,6 +114,7 @@ export function Popover({
     onOpenChange: setOpen,
     placement,
     strategy: "fixed",
+    transform: false,
     middleware: [offset(8), flip({ padding: 12 }), shift({ padding: 12 })],
     whileElementsMounted: autoUpdate,
   });
@@ -94,6 +122,9 @@ export function Popover({
   const dismiss = useDismiss(context);
   const role = useRole(context, { role: "dialog" });
   const { getReferenceProps, getFloatingProps } = useInteractions([click, dismiss, role]);
+  const { isMounted, status } = useTransitionStatus(context, {
+    duration: reducedMotion.matches ? 0 : 120,
+  });
   return (
     <>
       <button
@@ -107,15 +138,18 @@ export function Popover({
       >
         {trigger}
       </button>
-      {open && (
+      {isMounted && (
         <FloatingPortal>
-          <FloatingFocusManager context={context} modal={false}>
+          <FloatingFocusManager context={context} modal={false} disabled={!open}>
             <div
               ref={refs.setFloating}
               style={floatingStyles}
+              inert={!open}
+              data-transition={status}
+              data-side={context.placement.split("-")[0]}
               {...getFloatingProps({ "aria-label": label })}
               className={cn(
-                "z-[70] max-h-[min(65dvh,30rem)] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-line/70 bg-surface p-3 text-ink shadow-xl",
+                "popover-panel z-[70] max-h-[min(65dvh,30rem)] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-line/70 bg-surface p-3 text-ink shadow-xl",
                 className,
               )}
             >
@@ -143,8 +177,10 @@ export function Dialog({
 }) {
   const { copy } = useApp();
   const titleId = useId();
+  const release = useContext(DialogExitContext);
+  const visible = open && !release;
   const { refs, context } = useFloating({
-    open,
+    open: visible,
     onOpenChange: (next) => {
       if (!next) onClose();
     },
@@ -152,20 +188,28 @@ export function Dialog({
   const dismiss = useDismiss(context);
   const role = useRole(context, { role: "dialog" });
   const { getFloatingProps } = useInteractions([dismiss, role]);
-  if (!open) return null;
+  const { isMounted, status } = useTransitionStatus(context, {
+    duration: reducedMotion.matches ? 0 : 120,
+  });
+  useEffect(() => {
+    if (!isMounted) release?.();
+  }, [isMounted, release]);
+  if (!isMounted) return null;
   return (
     <FloatingPortal>
       <FloatingOverlay
         lockScroll
-        className="fixed inset-0 z-50 grid place-items-center bg-scrim p-4 backdrop-blur-[3px]"
+        data-transition={status}
+        inert={!visible}
+        className="dialog-backdrop fixed inset-0 z-50 grid place-items-center bg-scrim p-4 backdrop-blur-[3px]"
       >
-        <FloatingFocusManager context={context} initialFocus={refs.floating}>
+        <FloatingFocusManager context={context} initialFocus={refs.floating} disabled={!visible}>
           <div
             ref={refs.setFloating}
             {...getFloatingProps({ "aria-labelledby": titleId, "aria-modal": true })}
             tabIndex={-1}
             className={cn(
-              "max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-line/60 bg-surface p-5 text-ink shadow-2xl outline-none sm:p-6",
+              "dialog-panel max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-line/60 bg-surface p-5 text-ink shadow-2xl outline-none sm:p-6",
               className,
             )}
           >
