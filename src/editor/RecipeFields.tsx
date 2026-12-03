@@ -15,6 +15,80 @@ import {
 } from "./draft";
 import { addButtonStyle, FilePicker, iconButton, inputStyle, UnitField } from "./fields";
 
+function RowOptions<T>({
+  rows,
+  index,
+  messages: m,
+  label,
+  removeLabel,
+  onChange,
+}: {
+  rows: T[];
+  index: number;
+  messages: EditorMessages;
+  label: string;
+  removeLabel: string;
+  onChange: (rows: T[]) => void;
+}) {
+  function move(delta: -1 | 1) {
+    const neighbor = index + delta;
+    const reordered = [...rows];
+    reordered[index] = rows[neighbor];
+    reordered[neighbor] = rows[index];
+    onChange(reordered);
+  }
+  const menuAction =
+    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-ink hover:bg-muted disabled:opacity-35";
+  return (
+    <Popover
+      label={`${label} ${index + 1}`}
+      triggerClassName={cn(iconButton, "bg-transparent p-0")}
+      className="p-1"
+      trigger={<Ellipsis size={17} aria-hidden />}
+    >
+      {(close) => (
+        <div className="w-40 p-1">
+          <button
+            type="button"
+            className={menuAction}
+            disabled={index === 0}
+            onClick={() => {
+              move(-1);
+              close();
+            }}
+          >
+            <ArrowUp size={15} aria-hidden />
+            {m.moveUp}
+          </button>
+          <button
+            type="button"
+            className={menuAction}
+            disabled={index === rows.length - 1}
+            onClick={() => {
+              move(1);
+              close();
+            }}
+          >
+            <ArrowDown size={15} aria-hidden />
+            {m.moveDown}
+          </button>
+          <button
+            type="button"
+            className={menuAction}
+            onClick={() => {
+              onChange(rows.filter((_, position) => position !== index));
+              close();
+            }}
+          >
+            <Trash2 size={15} aria-hidden />
+            {removeLabel}
+          </button>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
 export function IngredientFields({
   rows,
   messages: m,
@@ -28,7 +102,7 @@ export function IngredientFields({
     onChange(rows.map((row) => (row.key === key ? { ...row, [field]: value } : row)));
   }
   const columns =
-    "grid grid-cols-[minmax(0,1.7fr)_minmax(3.5rem,.85fr)_minmax(4rem,.85fr)_1.75rem] items-center gap-1.5 sm:gap-2";
+    "grid grid-cols-[minmax(0,1.7fr)_minmax(3.5rem,.85fr)_minmax(4rem,.85fr)_2rem] items-center gap-1.5 sm:gap-2";
   return (
     <section
       className="min-w-0 space-y-3 border-t border-line pt-5"
@@ -67,14 +141,14 @@ export function IngredientFields({
               disabled={parseAmount(row.amount) === null}
               onChange={(unit) => update(row.key, "unit", unit)}
             />
-            <button
-              type="button"
-              className={cn(iconButton, "size-7")}
-              aria-label={`${m.removeIngredient} ${index + 1}`}
-              onClick={() => onChange(rows.filter((item) => item.key !== row.key))}
-            >
-              <X size={15} aria-hidden />
-            </button>
+            <RowOptions
+              rows={rows}
+              index={index}
+              messages={m}
+              label={m.ingredientOptions}
+              removeLabel={m.removeIngredient}
+              onChange={onChange}
+            />
           </div>
         ))}
       </div>
@@ -202,13 +276,6 @@ export function StepFields({
   function update(key: string, partial: Partial<StepRow>) {
     onChange(rows.map((row) => (row.key === key ? { ...row, ...partial } : row)));
   }
-  function move(index: number, delta: number) {
-    const sorted = [...rows];
-    sorted.splice(index + delta, 0, ...sorted.splice(index, 1));
-    onChange(sorted);
-  }
-  const menuAction =
-    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-ink hover:bg-muted disabled:opacity-35";
   return (
     <section
       className="min-w-0 space-y-3 border-t border-line pt-5"
@@ -236,52 +303,14 @@ export function StepFields({
                   value={row.title}
                   onChange={(event) => update(row.key, { title: event.target.value })}
                 />
-                <Popover
-                  label={`${m.stepOptions} ${index + 1}`}
-                  triggerClassName={cn(iconButton, "bg-transparent p-0")}
-                  className="p-1"
-                  trigger={<Ellipsis size={17} aria-hidden />}
-                >
-                  {(close) => (
-                    <div className="w-40 p-1">
-                      <button
-                        type="button"
-                        className={menuAction}
-                        disabled={index === 0}
-                        onClick={() => {
-                          move(index, -1);
-                          close();
-                        }}
-                      >
-                        <ArrowUp size={15} aria-hidden />
-                        {m.moveUp}
-                      </button>
-                      <button
-                        type="button"
-                        className={menuAction}
-                        disabled={index === rows.length - 1}
-                        onClick={() => {
-                          move(index, 1);
-                          close();
-                        }}
-                      >
-                        <ArrowDown size={15} aria-hidden />
-                        {m.moveDown}
-                      </button>
-                      <button
-                        type="button"
-                        className={menuAction}
-                        onClick={() => {
-                          onChange(rows.filter((step) => step.key !== row.key));
-                          close();
-                        }}
-                      >
-                        <Trash2 size={15} aria-hidden />
-                        {m.removeStep}
-                      </button>
-                    </div>
-                  )}
-                </Popover>
+                <RowOptions
+                  rows={rows}
+                  index={index}
+                  messages={m}
+                  label={m.stepOptions}
+                  removeLabel={m.removeStep}
+                  onChange={onChange}
+                />
               </div>
               <textarea
                 className={cn(inputStyle, "block min-h-16 resize-y text-sm leading-6")}

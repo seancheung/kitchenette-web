@@ -203,7 +203,7 @@ function AssistantDialog({
     <>
       <Dialog
         open={!showSettings}
-        title={candidate ? m.preview : m[mode]}
+        title={candidate ? m.preview : m.assistant}
         onClose={onClose}
         className="flex max-w-xl flex-col overflow-hidden"
       >
@@ -309,7 +309,7 @@ export function RecipeAssistant({
     <>
       <Button className={addButtonStyle} disabled={disabled} onClick={() => setOpen(true)}>
         <Sparkles size={15} aria-hidden />
-        {aiEditorMessages[lang][mode]}
+        {aiEditorMessages[lang].assistant}
       </Button>
       <DialogPresence>
         {open && (
