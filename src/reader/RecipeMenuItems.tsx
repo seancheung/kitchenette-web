@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Trash2 } from "lucide-react";
+import { Check, Copy, Download, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { ReaderCopy } from "../i18n/reader";
 import type { Recipe } from "../lib/api";
@@ -12,11 +12,13 @@ export function RecipeMenuItems({
   recipe,
   copy,
   close,
+  onClearState,
   onDelete,
 }: {
   recipe: Recipe;
   copy: ReaderCopy;
   close: () => void;
+  onClearState: () => void;
   onDelete: () => void;
 }) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
@@ -31,6 +33,17 @@ export function RecipeMenuItems({
 
   return (
     <>
+      <button
+        type="button"
+        className={itemStyle}
+        onClick={() => {
+          onClearState();
+          close();
+        }}
+      >
+        <RotateCcw className="size-4 shrink-0" aria-hidden />
+        {copy.clearState}
+      </button>
       <a className={itemStyle} href={archiveExportUrl(recipe.id)} download onClick={close}>
         <Download className="size-4 shrink-0" aria-hidden />
         {copy.exportZip}

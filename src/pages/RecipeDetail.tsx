@@ -22,7 +22,12 @@ import MediaViewer, { type Attachment, MediaPreview } from "../reader/MediaViewe
 import { RecipeMenuItems } from "../reader/RecipeMenuItems";
 import ServingDialog from "../reader/ServingDialog";
 
-type CookingState = { multiplier: number; prepared: string[] };
+type CookingState = { multiplier: number; prepared: string[]; completedSteps: string[] };
+const defaultCookingState: CookingState = { multiplier: 1, prepared: [], completedSteps: [] };
+
+function toggleEntry(entries: string[], key: string) {
+  return entries.includes(key) ? entries.filter((entry) => entry !== key) : [...entries, key];
+}
 
 function markIngredients(text: string, matches: { start: number; end: number }[]) {
   if (!matches.length) return text;
@@ -57,12 +62,15 @@ function readCookingState(key: string): CookingState {
       return {
         multiplier: saved.multiplier,
         prepared: saved.prepared.filter((entry: unknown) => typeof entry === "string"),
+        completedSteps: Array.isArray(saved.completedSteps)
+          ? saved.completedSteps.filter((entry: unknown) => typeof entry === "string")
+          : [],
       };
     }
   } catch {
     // Cooking still works when browser storage is unavailable.
   }
-  return { multiplier: 1, prepared: [] };
+  return defaultCookingState;
 }
 
 function RecipeReader({ recipe }: { recipe: Recipe }) {
@@ -117,7 +125,16 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
         body,
       });
     }
-    return { ...step, body, number: index + 1, startIndex, label };
+    const key = `${recipe.updatedAt}:${index}`;
+    return {
+      ...step,
+      body,
+      number: index + 1,
+      startIndex,
+      label,
+      key,
+      completed: cooking.completedSteps.includes(key),
+    };
   });
 
   async function removeRecipe() {
@@ -164,6 +181,7 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
                 recipe={recipe}
                 copy={copy}
                 close={close}
+                onClearState={() => setCooking(defaultCookingState)}
                 onDelete={() => {
                   setDeleteError(false);
                   setDeleteOpen(true);
@@ -231,23 +249,16 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
         </div>
         <section className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className={sectionTitleClassName}>{copy.ingredients}</h2>
-              <span className="text-xs text-subtle">
-                {copy.current(
-                  new Intl.NumberFormat(lang, { maximumSignificantDigits: 8 }).format(
-                    cooking.multiplier,
-                  ),
-                )}
-              </span>
-            </div>
+            <h2 className={sectionTitleClassName}>{copy.ingredients}</h2>
             <Button
               className="relative min-h-7 gap-1.5 px-2.5 text-xs before:absolute before:inset-x-0 before:-inset-y-2"
               variant="secondary"
+              aria-haspopup="dialog"
               onClick={() => setServingsOpen(true)}
             >
               <SlidersHorizontal aria-hidden="true" className="size-3.5" />
-              {copy.conversion}
+              <span className="sr-only">{copy.conversion}</span>
+              {cooking.multiplier.toLocaleString(lang, { maximumSignificantDigits: 8 })}×
             </Button>
           </div>
           {recipe.ingredients.length === 0 && (
@@ -267,9 +278,7 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
                       onChange={() => {
                         setCooking((previous) => ({
                           ...previous,
-                          prepared: previous.prepared.includes(key)
-                            ? previous.prepared.filter((value) => value !== key)
-                            : [...previous.prepared, key],
+                          prepared: toggleEntry(previous.prepared, key),
                         }));
                       }}
                     />
@@ -299,13 +308,21 @@ function RecipeReader({ recipe }: { recipe: Recipe }) {
           {steps.length === 0 && <p className="mt-4 text-sm text-subtle">{copy.noSteps}</p>}
           <ol className="mt-3 space-y-5">
             {steps.map((step) => (
-              <li key={step.number} className="flex items-start gap-2.5 sm:gap-3">
-                <span
-                  className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold tabular-nums"
-                  aria-hidden="true"
+              <li key={step.key} className="flex items-start gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  aria-label={step.label}
+                  aria-pressed={step.completed}
+                  className="relative grid size-7 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold tabular-nums before:absolute before:-inset-2 aria-pressed:bg-accent aria-pressed:text-on-accent"
+                  onClick={() =>
+                    setCooking((previous) => ({
+                      ...previous,
+                      completedSteps: toggleEntry(previous.completedSteps, step.key),
+                    }))
+                  }
                 >
-                  {step.number}
-                </span>
+                  {step.completed ? <Check aria-hidden="true" className="size-4" /> : step.number}
+                </button>
                 <div className="min-w-0 flex-1">
                   {step.title && (
                     <h3 className="break-words text-base leading-7 font-semibold tracking-tight">
